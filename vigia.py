@@ -129,16 +129,23 @@ def main():
     if r1.returncode != 0:
         log("A extração teve falha em alguma parte. Nada é enviado; a próxima conferência tenta de novo.")
         return 1
+    # o Qlik recarregou durante a extração? então os dados podem estar misturados e a validação
+    # compararia com dados novos: não valida, não envia, e NÃO é falha (a próxima conferência refaz)
+    def recarregou():
+        depois = situacao()
+        for nome in apps:
+            if depois[nome][0] != sit[nome][0] or depois[nome][1]:
+                log(f"{nome} recarregou durante a extração. Nada é enviado; a próxima conferência refaz.")
+                return True
+        return False
+    if recarregou():
+        return 0
     r2 = subprocess.run([sys.executable, "-u", os.path.join(PASTA, "validar_partes.py")], env=amb)
+    if recarregou():
+        return 0
     if r2.returncode != 0:
         log("Validação contra o Qlik com divergência. Nada é enviado; a próxima conferência tenta de novo.")
         return 1
-    # o Qlik recarregou durante a extração? então os dados podem estar misturados: não envia
-    depois = situacao()
-    for nome in apps:
-        if depois[nome][0] != sit[nome][0] or depois[nome][1]:
-            log(f"{nome} recarregou durante a extração. Nada é enviado; a próxima conferência refaz.")
-            return 1
     enviados = 0
     for raiz, _, arqs in os.walk(SAIDA):
         for a in sorted(arqs):
