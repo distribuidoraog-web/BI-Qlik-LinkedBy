@@ -1,0 +1,45 @@
+name: Vigia Qlik LinkedBy
+
+on:
+  schedule:
+    # a cada 30 min: vendas, só se o Qlik recarregou. A 1ª conferência depois das 7h faz a carga do dia (tudo).
+    - cron: "4,34 * * * *"
+  workflow_dispatch:
+    inputs:
+      forcar:
+        description: "Extrair as vendas mesmo sem recarga nova"
+        type: boolean
+        default: false
+      dia:
+        description: "Fazer a carga do dia (todas as tabelas) agora"
+        type: boolean
+        default: false
+
+# uma execução por vez; a próxima espera a atual terminar
+concurrency:
+  group: vigia-qlik
+  cancel-in-progress: false
+
+permissions:
+  contents: read
+
+jobs:
+  vigia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 180
+    env:
+      TZ: America/Araguaina
+      PYTHONIOENCODING: utf-8
+      QLIK_API_KEY: ${{ secrets.QLIK_API_KEY }}
+      SP_TENANT_ID: ${{ secrets.SP_TENANT_ID }}
+      SP_CLIENT_ID: ${{ secrets.SP_CLIENT_ID }}
+      SP_CLIENT_SECRET: ${{ secrets.SP_CLIENT_SECRET }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements.txt
+      - name: Conferir o Qlik e extrair se houve recarga
+        run: python -u vigia.py ${{ inputs.forcar && '--forcar' || '' }} ${{ inputs.dia && '--dia' || '' }}
